@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<!--
+  GMQ722 – TP3, Partie 3 : intégration web
+  Carte web interactive des relevés GNSS au téléphone (QField) – Parc Roy, Orléans (Ottawa)
+  Auteur : Ghislain Gaetan Leumassa Tchawo – Université de Sherbrooke, décembre 2026
+
+  API : Leaflet 1.9.4 (https://leafletjs.com)
+  Données : GeoJSON en WGS84 (EPSG:4326), exportées du GeoPackage TP3_terrain.gpkg
+            (NAD83(SCRS) / MTM zone 9, EPSG:2951) – dossier data/
+  Fond de carte : Esri World Imagery et OpenStreetMap (crédits affichés en bas à droite)
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relevés GNSS – Parc Roy (GMQ722 TP3)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; }
+    #entete { position: absolute; top: 0; left: 0; right: 0; z-index: 1000;
+              background: #0b4f8a; color: #fff; padding: 8px 14px; }
+    #entete h1 { margin: 0; font-size: 18px; }
+    #entete p  { margin: 2px 0 0; font-size: 12px; opacity: .9; }
+    #map { position: absolute; top: 56px; bottom: 0; left: 0; right: 0; }
+    .legende { background: #fff; padding: 8px 10px; border-radius: 6px; line-height: 20px;
+               box-shadow: 0 1px 4px rgba(0,0,0,.35); font-size: 13px; }
+    .legende h4 { margin: 0 0 4px; font-size: 14px; }
+    .legende b  { display: block; margin-top: 6px; }
+    .legende i  { display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .pt  { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #333; }
+    .ln  { width: 24px; height: 0; border-top: 3px solid; }
+    .pg  { width: 18px; height: 12px; border: 1.5px solid #e85d04; background: rgba(255,214,10,.45); }
+    .leaflet-popup-content table { border-collapse: collapse; font-size: 12px; }
+    .leaflet-popup-content td { padding: 2px 6px; border-bottom: 1px solid #eee; }
+    .leaflet-popup-content td:first-child { font-weight: bold; color: #0b4f8a; }
+    @media (max-width: 600px) { #entete h1 { font-size: 15px; } #entete p { display: none; } #map { top: 40px; } }
+  </style>
+</head>
+<body>
+  <div id="entete">
+    <h1>Relevés GNSS au téléphone (QField) – Parc Roy, Orléans (Ottawa)</h1>
+    <p>GMQ722 – TP3 · Collecte du 20 décembre 2026 · Cliquez sur un objet pour voir ses attributs et sa précision horizontale</p>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ---------- 1. Carte et fonds de carte ----------
+    const map = L.map('map').setView([45.4483, -75.5336], 18);
+
+    const esri = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 20, maxNativeZoom: 19,
+        attribution: 'Imagerie © Esri, Maxar, Earthstar Geographics' }).addTo(map);
+    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom: 20, maxNativeZoom: 19,
+        attribution: '© contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+
+    // Barre d'échelle (métrique)
+    L.control.scale({ metric: true, imperial: false, maxWidth: 150 }).addTo(map);
+
+    // ---------- 2. Symbologie ----------
+    const couleursPoints = {
+      'Arbre': '#2dc653', 'Lampadaire': '#e07b00', 'Banc': '#33bbee',
+      'Poubelle': '#8a7cf0', 'Panneau': '#ff006e', 'Autre': '#e85d8a'
+    };
+    const stylesLignes = {
+      'Bordure': { color: '#ffffff', weight: 4, dashArray: null },
+      'Sentier': { color: '#00e5ff', weight: 4, dashArray: '10 8' }
+    };
+
+    // ---------- 3. Fenêtres contextuelles ----------
+    const libelles = { fid: 'Identifiant', type_objet: 'Type', date_heure: 'Date et heure',
+      precision_h: 'Précision horizontale', remarques: 'Remarques',
+      num_mesure: 'N° de mesure', nb_satellites: 'Satellites utilisés' };
+    function popup(titre, p) {
+      let html = `<strong>${titre}</strong><table>`;
+      for (const [k, v] of Object.entries(p)) {
+        let val = v;
+        if (k === 'precision_h') val = (v === null || v === undefined) ? 'non disponible*' : `${Number(v).toFixed(2)} m`;
+        else if (v === null || v === undefined || v === '') val = '–';
+        else if (k === 'date_heure') val = String(v).replace('T', ' ').slice(0, 19);
+        html += `<tr><td>${libelles[k] || k}</td><td>${val}</td></tr>`;
+      }
+      html += '</table>';
+      if (p.precision_h === null || p.precision_h === undefined)
+        html += '<small>*valeur non conservée (champ « mémorisé » dans QField lors du relevé)</small>';
+      return html;
+    }
+
+    // ---------- 4. Chargement des couches GeoJSON ----------
+    const groupes = {};
+    async function charger(fichier) {
+      const r = await fetch('data/' + fichier);
+      return r.json();
+    }
+
+    Promise.all(['polygones.geojson', 'lignes.geojson', 'points.geojson', 'mesures_statiques.geojson'].map(charger))
+    .then(([polys, lignes, points, mesures]) => {
+      groupes['Aires de jeux (polygones)'] = L.geoJSON(polys, {
+        style: { color: '#e85d04', weight: 2, fillColor: '#ffd60a', fillOpacity: 0.45 },
+        onEachFeature: (f, l) => l.bindPopup(popup('Polygone – ' + (f.properties.type_objet || ''), f.properties))
+      }).addTo(map);
+
+      groupes['Lignes relevées'] = L.geoJSON(lignes, {
+        style: f => stylesLignes[f.properties.type_objet] || { color: '#ffffff', weight: 3 },
+        onEachFeature: (f, l) => l.bindPopup(popup('Ligne – ' + f.properties.type_objet, f.properties))
+      }).addTo(map);
+
+      groupes['Points relevés'] = L.geoJSON(points, {
+        pointToLayer: (f, ll) => L.circleMarker(ll, {
+          radius: 7, color: '#222', weight: 1, fillOpacity: 0.95,
+          fillColor: couleursPoints[f.properties.type_objet] || '#999' }),
+        onEachFeature: (f, l) => l.bindPopup(popup('Point – ' + f.properties.type_objet, f.properties))
+      }).addTo(map);
+
+      // Mesures statiques (Partie 1.2) – ajoutées après la sortie du 22 décembre
+      if (mesures.features.length > 0) {
+        groupes['Mesures statiques (point fixe)'] = L.geoJSON(mesures, {
+          pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, color: '#fff', weight: 1, fillColor: '#d00000', fillOpacity: 1 }),
+          onEachFeature: (f, l) => l.bindPopup(popup('Mesure statique n° ' + f.properties.num_mesure, f.properties))
+        }).addTo(map);
+      }
+
+      // Contrôle des couches
+      L.control.layers({ 'Imagerie Esri': esri, 'OpenStreetMap': osm }, groupes, { collapsed: false }).addTo(map);
+
+      // Cadrer sur toutes les données
+      const tout = L.featureGroup(Object.values(groupes));
+      map.fitBounds(tout.getBounds(), { padding: [30, 30] });
+    })
+    .catch(e => alert('Erreur de chargement des données : ' + e));
+
+    // ---------- 5. Légende ----------
+    const legende = L.control({ position: 'bottomleft' });
+    legende.onAdd = function () {
+      const d = L.DomUtil.create('div', 'legende');
+      let h = '<h4>Légende</h4><b>Points relevés</b>';
+      for (const [k, c] of Object.entries(couleursPoints)) h += `<i class="pt" style="background:${c}"></i>${k}<br>`;
+      h += '<b>Lignes relevées</b>';
+      h += '<i class="ln" style="border-color:#fff;box-shadow:0 0 0 1px #333"></i>Bordure<br>';
+      h += '<i class="ln" style="border-color:#00e5ff;border-top-style:dashed"></i>Sentier<br>';
+      h += '<b>Polygones</b><i class="pg"></i>Aires de jeux<br>';
+      h += '<small style="color:#555">Données : NAD83(SCRS) / MTM 9 → WGS84 (EPSG:4326)</small>';
+      d.innerHTML = h;
+      return d;
+    };
+    legende.addTo(map);
+  </script>
+</body>
+</html>
