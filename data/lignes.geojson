@@ -1,0 +1,131 @@
+{
+ "type": "FeatureCollection",
+ "name": "lignes",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "fid": 1,
+    "type_objet": "Bordure",
+    "date_heure": "2026-12-20T12:45:58.013Z",
+    "precision_h": null,
+    "remarques": "bordure le long du parc, ciel dégagé"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -75.5288492,
+      45.4492754
+     ],
+     [
+      -75.5296738,
+      45.4490799
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "fid": 2,
+    "type_objet": "Sentier",
+    "date_heure": "2026-12-20T12:47:23.193Z",
+    "precision_h": null,
+    "remarques": "sentier enneigé, peu visible"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -75.5298183,
+      45.4492984
+     ],
+     [
+      -75.5302331,
+      45.4491106
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "fid": 3,
+    "type_objet": "Sentier",
+    "date_heure": "2026-12-20T12:48:55.160Z",
+    "precision_h": null,
+    "remarques": "sentier enneigé"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -75.530544,
+      45.4489246
+     ],
+     [
+      -75.5305262,
+      45.448861
+     ],
+     [
+      -75.5308195,
+      45.4487512
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "fid": 4,
+    "type_objet": "Bordure",
+    "date_heure": "2026-12-20T12:50:19.117Z",
+    "precision_h": null,
+    "remarques": "bordure le long du parc, ciel dégagé"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -75.5307544,
+      45.448683
+     ],
+     [
+      -75.5299368,
+      45.4490397
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "fid": 5,
+    "type_objet": "Sentier",
+    "date_heure": "2026-12-20T12:51:55.020Z",
+    "precision_h": null,
+    "remarques": "sentier enneigé"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -75.5297288,
+      45.4493136
+     ],
+     [
+      -75.5290937,
+      45.4494418
+     ]
+    ]
+   }
+  }
+ ]
+}
